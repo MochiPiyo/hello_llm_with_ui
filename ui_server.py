@@ -16,7 +16,11 @@ BASE_DIR = Path(__file__).resolve().parent
 
 # ブラウザへ配信するHTML/CSS/JSをまとめたディレクトリ。
 WEB_UI_DIR = BASE_DIR / "web_ui"
+
+# 会話ログはPythonサーバと同じ階層に置き、授業中にファイルとして中身を確認できるようにする。
 CHAT_SESSIONS_DIR = BASE_DIR / "chat_sessions"
+
+# session_id はファイル名に使うので、パストラバーサルを避けるため安全な文字だけ許可する。
 SESSION_ID_RE = re.compile(r"^[a-zA-Z0-9_-]+$")
 
 # このサーバの役割は、Web UIの配信とOllamaへの中継APIを1つにまとめること。
@@ -31,12 +35,14 @@ def now_iso() -> str:
 
 
 def session_path(session_id: str) -> Path:
+    # URL由来の値をそのままPathに入れず、許可済みIDだけをファイル名に変換する。
     if not SESSION_ID_RE.fullmatch(session_id):
         raise ValueError("invalid session id")
     return CHAT_SESSIONS_DIR / f"{session_id}.json"
 
 
 def read_session(session_id: str) -> dict | None:
+    # 不正IDと存在しないIDはどちらも「見つからない」として扱い、API側で404にする。
     try:
         path = session_path(session_id)
     except ValueError:
@@ -48,6 +54,7 @@ def read_session(session_id: str) -> dict | None:
 
 
 def write_session(session: dict) -> None:
+    # ディレクトリは初回保存時にも作る。手動で消されても次の保存で復旧できる。
     CHAT_SESSIONS_DIR.mkdir(exist_ok=True)
     session_path(session["id"]).write_text(
         json.dumps(session, ensure_ascii=False, indent=2),
@@ -56,6 +63,7 @@ def write_session(session: dict) -> None:
 
 
 def session_title(messages: list[dict]) -> str:
+    # サイドバー表示用タイトルは、最初のユーザー発話から短く作る。
     for message in messages:
         if message.get("role") == "user":
             content = str(message.get("content", "")).strip()
@@ -101,11 +109,16 @@ def index() -> FileResponse:
 
 @app.api_route("/favicon.ico", methods=["GET", "HEAD"])
 def favicon() -> FileResponse:
+    # 役割: ブラウザタブやブックマークに表示するアイコンを返す。
+    # ブラウザはfaviconにHEADを投げることがあるので、GET/HEADの両方で同じ画像を返す。
     return FileResponse(WEB_UI_DIR / "our_logo.png")
 
 
+# GET /api/sessions は、左サイドバーに表示する保存済み会話一覧を返すAPI。
 @app.get("/api/sessions")
 def sessions() -> list[dict[str, str]]:
+    # 役割: 保存済み会話を新しい順に並べ、クリック可能な一覧としてUIに渡す。
+    # 一覧では本文を返さず、サイドバー描画に必要な軽いメタデータだけ返す。
     CHAT_SESSIONS_DIR.mkdir(exist_ok=True)
     items = []
 
@@ -113,6 +126,7 @@ def sessions() -> list[dict[str, str]]:
         try:
             session = json.loads(path.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
+            # 編集途中などで壊れたJSONがあっても、一覧API全体は落とさない。
             continue
 
         items.append({
@@ -124,8 +138,11 @@ def sessions() -> list[dict[str, str]]:
     return sorted(items, key=lambda item: item["updated_at"], reverse=True)
 
 
+# GET /api/sessions/{session_id} は、保存済み会話を開くためのAPI。
 @app.get("/api/sessions/{session_id}")
 def get_session(session_id: str) -> Response:
+    # 役割: 左サイドバーで選ばれた会話の本文を返し、ブラウザ側のmessagesを復元させる。
+    # 会話を開くときだけ本文を含む完全なセッションJSONを返す。
     session = read_session(session_id)
     if session is None:
         return PlainTextResponse("Session not found.", status_code=404)
@@ -136,15 +153,19 @@ def get_session(session_id: str) -> Response:
     )
 
 
+# POST /api/sessions は、現在の会話状態をファイルに保存するAPI。
 @app.post("/api/sessions")
 def save_session(request: dict) -> dict[str, str]:
+    # 役割: 生成完了・停止・再生成・継続生成の結果を、次回起動後も読める形で永続化する。
     messages = request.get("messages", [])
     requested_id = request.get("id")
+    # 既存IDが来たら上書き保存し、不正IDやIDなしなら新しいセッションとして保存する。
     session_id = requested_id if requested_id and SESSION_ID_RE.fullmatch(requested_id) else uuid4().hex
     existing = read_session(session_id)
 
     session = {
         "id": session_id,
+        # タイトルは明示指定を優先し、既存タイトルがある場合は勝手に変えない。
         "title": request.get("title") or (existing or {}).get("title") or session_title(messages),
         "created_at": (existing or {}).get("created_at") or now_iso(),
         "updated_at": now_iso(),
