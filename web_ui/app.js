@@ -14,10 +14,65 @@ const promptCards = document.querySelectorAll(".prompt-card");
 // このUIではブラウザ側を「状態の持ち主」、Python側を「推論API」として分ける。
 const messages = [];
 let models = [];
+let activeController = null;
+let activeAssistant = null;
 
 // select の表示文字ではなく、APIから取得したメタ情報を信頼するための参照関数。
 function selectedModelInfo() {
   return models.find((item) => item.name === model.value);
+}
+
+function renderMarkdown(markdownText) {
+  if (!window.marked || !window.DOMPurify) {
+    return null;
+  }
+
+  if (typeof marked.setOptions === "function") {
+    marked.setOptions({
+      gfm: true,
+      breaks: true,
+    });
+  }
+
+  const parse = typeof marked.parse === "function" ? marked.parse : marked;
+  return DOMPurify.sanitize(parse(markdownText));
+}
+
+function setMessageContent(bubble, content, { markdown = false } = {}) {
+  if (!markdown) {
+    bubble.classList.remove("markdown");
+    bubble.textContent = content;
+    return;
+  }
+
+  const html = renderMarkdown(content);
+  if (html === null) {
+    bubble.classList.remove("markdown");
+    bubble.textContent = content;
+    return;
+  }
+
+  bubble.classList.add("markdown");
+  bubble.innerHTML = html;
+}
+
+function iconSvg(path) {
+  return `
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      ${path}
+    </svg>
+  `;
+}
+
+function iconButton(label, path) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "icon-button";
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.innerHTML = iconSvg(path);
+  return button;
 }
 
 // 生成中・エラー・待機中の表示を一箇所に集約し、UI部品間の状態ずれを防ぐ。
@@ -34,8 +89,32 @@ function syncEmptyState() {
   emptyState.hidden = messages.length > 0;
 }
 
-// メッセージDOMは textContent で組み立て、モデル出力をHTMLとして解釈しない。
-function addMessage(role, content) {
+// ユーザー入力は常にtextContentで表示し、アシスタント応答だけ完了後にMarkdown化する。
+function formatMetric(value, suffix = "") {
+  if (value === null || value === undefined) {
+    return "-";
+  }
+  return `${value}${suffix}`;
+}
+
+function renderMetrics(target, metrics) {
+  target.replaceChildren();
+
+  const items = [
+    ["prefill tps", formatMetric(metrics.prefill_tps)],
+    ["decode tps", formatMetric(metrics.decode_tps)],
+    ["generate tokens", formatMetric(metrics.generate_tokens)],
+    ["response ms", formatMetric(metrics.response_ms, " ms")],
+  ];
+
+  for (const [label, value] of items) {
+    const item = document.createElement("span");
+    item.textContent = `${label}: ${value}`;
+    target.append(item);
+  }
+}
+
+function addMessage(role, content, { markdown = false } = {}) {
   const item = document.createElement("article");
   item.className = `message ${role}`;
 
@@ -52,13 +131,37 @@ function addMessage(role, content) {
 
   const bubble = document.createElement("div");
   bubble.className = "bubble";
-  bubble.textContent = content;
+  setMessageContent(bubble, content, { markdown });
 
   body.append(meta, bubble);
+
+  const controls = document.createElement("div");
+  controls.className = "message-actions";
+
+  const metrics = document.createElement("div");
+  metrics.className = "message-metrics";
+
+  if (role === "assistant") {
+    const regenerate = iconButton(
+      "再生成",
+      '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/>',
+    );
+    regenerate.addEventListener("click", () => regenerateAssistant(item));
+
+    const continueButton = iconButton(
+      "継続生成",
+      '<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>',
+    );
+    continueButton.addEventListener("click", () => continueAssistant(item, bubble, metrics));
+
+    controls.append(regenerate, continueButton);
+    body.append(controls, metrics);
+  }
+
   item.append(avatar, body);
   chat.append(item);
   scrollArea.scrollTop = scrollArea.scrollHeight;
-  return bubble;
+  return { item, bubble, controls, metrics };
 }
 
 // モデル一覧はPython側の実行環境に依存するため、起動後にAPIから同期する。
@@ -77,7 +180,7 @@ async function loadModels() {
   if (models.length === 0) {
     const option = document.createElement("option");
     option.value = "";
-    option.textContent = "No installed models";
+    option.textContent = "No Ollama models installed";
     model.append(option);
     send.disabled = true;
     return;
@@ -98,10 +201,126 @@ async function loadModels() {
 
 // 推論中は同時送信やモデル変更を避け、サーバ側の1リクエスト生成と対応させる。
 function setBusy(isBusy) {
-  send.disabled = isBusy || models.length === 0;
+  send.disabled = models.length === 0;
   input.disabled = isBusy;
   model.disabled = isBusy;
+  send.setAttribute("aria-label", isBusy ? "Stop generation" : "Send message");
+  send.querySelector("span").textContent = isBusy ? "■" : "↑";
   document.body.classList.toggle("is-busy", isBusy);
+}
+
+async function readChatStream(response, assistant, initialAnswer = "") {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let answer = initialAnswer;
+  let metrics = null;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) {
+      break;
+    }
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+
+    for (const line of lines) {
+      if (!line.trim()) {
+        continue;
+      }
+
+      const event = JSON.parse(line);
+      if (event.type === "token") {
+        answer += event.text;
+        assistant.content = answer;
+        setMessageContent(assistant.bubble, answer, { markdown: true });
+        scrollArea.scrollTop = scrollArea.scrollHeight;
+      } else if (event.type === "done") {
+        metrics = event.metrics;
+      } else if (event.type === "error") {
+        throw new Error(event.message);
+      }
+    }
+  }
+
+  buffer += decoder.decode();
+  if (buffer.trim()) {
+    const event = JSON.parse(buffer);
+    if (event.type === "done") {
+      metrics = event.metrics;
+    }
+  }
+
+  setMessageContent(assistant.bubble, answer, { markdown: true });
+  assistant.content = answer;
+  assistant.bubble.classList.remove("streaming");
+  if (metrics) {
+    renderMetrics(assistant.metrics, metrics);
+  }
+
+  return { answer, metrics };
+}
+
+async function requestAssistant({ assistant, requestMessages, initialAnswer = "", signal }) {
+  const response = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: model.value,
+      messages: requestMessages,
+    }),
+    signal,
+  });
+
+  if (!response.ok || !response.body) {
+    const errorText = await response.text();
+    throw new Error(errorText || `HTTP ${response.status}`);
+  }
+
+  return readChatStream(response, assistant, initialAnswer);
+}
+
+async function runGeneration({ assistant, requestMessages, onComplete, initialAnswer = "" }) {
+  activeController = new AbortController();
+  activeAssistant = assistant;
+  assistant.content = initialAnswer;
+  assistant.bubble.classList.add("streaming");
+  assistant.metrics.replaceChildren();
+  setBusy(true);
+  updateShell("busy", "Generating");
+
+  try {
+    const result = await requestAssistant({
+      assistant,
+      requestMessages,
+      initialAnswer,
+      signal: activeController.signal,
+    });
+
+    onComplete(result.answer);
+    updateShell("ready");
+    loadModels().catch(() => {});
+  } catch (error) {
+    assistant.bubble.classList.remove("streaming");
+    if (error.name === "AbortError") {
+      if (assistant.content) {
+        setMessageContent(assistant.bubble, assistant.content, { markdown: true });
+        onComplete(assistant.content);
+      }
+      updateShell("ready", "Stopped");
+      return;
+    }
+    setMessageContent(assistant.bubble, `エラー: ${error.message}`);
+    updateShell("error", "Failed");
+  } finally {
+    activeController = null;
+    activeAssistant = null;
+    setBusy(false);
+    syncEmptyState();
+    input.focus();
+  }
 }
 
 async function sendMessage(content) {
@@ -115,73 +334,111 @@ async function sendMessage(content) {
   // サーバへ送る履歴は OpenAI互換の role/content 形式に寄せておく。
   messages.push({ role: "user", content: trimmed });
   syncEmptyState();
-  updateShell("busy", "Generating");
 
-  const assistantBubble = addMessage("assistant", "");
-  assistantBubble.classList.add("streaming");
-  setBusy(true);
+  const assistant = addMessage("assistant", "");
+  await runGeneration({
+    assistant,
+    requestMessages: [...messages],
+    onComplete(answer) {
+      messages.push({ role: "assistant", content: answer });
+    },
+  });
+}
 
-  const startedAt = performance.now();
-  let chunkCount = 0;
-
-  try {
-    // /api/chat はテキストを一括返却せず、生成済みの断片を順次返す。
-    const response = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: model.value,
-        messages,
-      }),
-    });
-
-    if (!response.ok || !response.body) {
-      const errorText = await response.text();
-      throw new Error(errorText || `HTTP ${response.status}`);
-    }
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let answer = "";
-
-    // stream: true を指定して、UTF-8のマルチバイト文字が分割されても壊れないようにする。
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) {
-        break;
-      }
-
-      const token = decoder.decode(value, { stream: true });
-      chunkCount += 1;
-      answer += token;
-      assistantBubble.textContent = answer;
-      scrollArea.scrollTop = scrollArea.scrollHeight;
-    }
-
-    answer += decoder.decode();
-    assistantBubble.textContent = answer;
-    assistantBubble.classList.remove("streaming");
-    // 完成したアシスタント応答だけを履歴に入れ、次の入力で文脈として送る。
-    messages.push({ role: "assistant", content: answer });
-
-    // 厳密な token/sec ではなく、ストリームの進み具合を見るための簡易指標。
-    const seconds = Math.max((performance.now() - startedAt) / 1000, 0.1);
-    updateShell("ready", `${(chunkCount / seconds).toFixed(1)} chunks/s`);
-    loadModels().catch(() => {});
-  } catch (error) {
-    // 失敗した応答も会話欄に残し、どの入力で失敗したか分かるようにする。
-    assistantBubble.classList.remove("streaming");
-    assistantBubble.textContent = `エラー: ${error.message}`;
-    updateShell("error", "Failed");
-  } finally {
-    setBusy(false);
-    syncEmptyState();
-    input.focus();
+function assistantMessageIndex(item) {
+  const assistantItems = [...chat.querySelectorAll(".message.assistant")];
+  const assistantOrdinal = assistantItems.indexOf(item);
+  if (assistantOrdinal < 0) {
+    return -1;
   }
+
+  let seenAssistants = -1;
+  for (let i = 0; i < messages.length; i += 1) {
+    if (messages[i].role === "assistant") {
+      seenAssistants += 1;
+      if (seenAssistants === assistantOrdinal) {
+        return i;
+      }
+    }
+  }
+
+  return -1;
+}
+
+function removeDomFrom(item) {
+  let current = item;
+  while (current) {
+    const next = current.nextElementSibling;
+    current.remove();
+    current = next;
+  }
+}
+
+async function regenerateAssistant(item) {
+  if (activeController) {
+    return;
+  }
+
+  const index = assistantMessageIndex(item);
+  if (index < 0) {
+    return;
+  }
+
+  messages.splice(index, messages.length - index);
+  removeDomFrom(item);
+  const assistant = addMessage("assistant", "");
+  await runGeneration({
+    assistant,
+    requestMessages: [...messages],
+    onComplete(answer) {
+      messages.push({ role: "assistant", content: answer });
+    },
+  });
+}
+
+async function continueAssistant(item, bubble, metrics) {
+  if (activeController) {
+    return;
+  }
+
+  const index = assistantMessageIndex(item);
+  if (index < 0) {
+    return;
+  }
+
+  const currentAnswer = messages[index].content;
+  messages.splice(index + 1, messages.length - index - 1);
+  let next = item.nextElementSibling;
+  while (next) {
+    const current = next;
+    next = next.nextElementSibling;
+    current.remove();
+  }
+
+  const continueRequest = [
+    ...messages.slice(0, index + 1),
+    {
+      role: "user",
+      content: "Continue from where you stopped. Do not repeat the previous text.",
+    },
+  ];
+
+  await runGeneration({
+    assistant: { bubble, metrics },
+    requestMessages: continueRequest,
+    initialAnswer: currentAnswer,
+    onComplete(answer) {
+      messages[index].content = answer;
+    },
+  });
 }
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
+  if (activeController) {
+    activeController.abort();
+    return;
+  }
   sendMessage(input.value);
 });
 
@@ -216,7 +473,7 @@ async function init() {
 
   try {
     await loadModels();
-    updateShell("ready");
+    updateShell(models.length === 0 ? "error" : "ready", models.length === 0 ? "No models" : "");
   } catch (error) {
     updateShell("error", "Model list failed");
   } finally {

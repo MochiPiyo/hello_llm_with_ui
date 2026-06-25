@@ -1,7 +1,7 @@
 # hello llm with UI
 2026_6_25
 
-
+ローカルLLMをチャットUIから利用するサンプルを通じて、LLM推論 -> APIサーバー -> ChatUIへの接続を理解するためのリポジトリです。
 
 ## Web UI
 
@@ -10,20 +10,59 @@ Web UI は `llama-cpp-python` を直接使わず、Ollama を経由して推論�
 
 https://ollama.com/download
 
+### Ollama のインストール
+
+macOS は公式サイトからアプリをダウンロードして入れるのが分かりやすい。
+ターミナルで入れる場合は次を実行する。
+
+```
+curl -fsSL https://ollama.com/install.sh | sh
+```
+
+Windows は PowerShell で次を実行する。
+
+```
+irm https://ollama.com/install.ps1 | iex
+```
+
+Linux はターミナルで次を実行する。
+
+```
+curl -fsSL https://ollama.com/install.sh | sh
+```
+
 Ollama が使える状態か確認する。
 
 ```
 ollama --version
 ```
 
-必要なら先に軽量モデルを取得しておく。
+Web UI には、Ollama にインストール済みのモデルだけが表示される。
+モデルのダウンロードはコンソールから手動で行う。
 
 ```
 ollama pull tinyllama
+ollama pull qwen3.5:2b
+ollama pull qwen3.5:9b
+ollama pull gpt-oss:20b
+ollama pull hf.co/mmnga-o/llm-jp-4-8b-instruct-gguf:Q4_K_M
 ```
 
-ArrowMint は Web UI で選んだときに `ui_server.py` が Hugging Face の
-GGUF 参照から取得する。
+インストール済みモデルを確認する。
+
+```
+ollama list
+```
+
+不要になったモデルは削除できる。
+
+```
+ollama rm tinyllama
+ollama rm qwen3.5:2b
+```
+
+モデル一覧は `/api/models` から取得する。`ui_server.py` は `ollama list`
+の結果をそのまま返すため、上の例以外のモデルでもOllamaに入っていれば選択できる。
 
 コンソールではなくブラウザで対話したい場合は、次を実行する。
 
@@ -45,11 +84,10 @@ Web UI のファイルは次のように分けてある。
 # レガシー単体動作
 追記：windowsだとllama.cppのビルドが走るので時間がかかります。ビルドツールも必要。
 
-モデルはどちらかを4bit量子化で使用できる。CPUで実行。
+レガシー単体動作では、TinyLlama を4bit量子化で使用できる。CPUで実行。
 - tinyllama 1B
-- arrwmint 4B
 
-前者は小型だし、やや古いので回答はおかしいが、ファイルサイズともに軽いので採用した。tinyllamaで軽く遊んだらarrwmintでも同じことを試すとおもしろい。後者はGemma3ベースのVtuberを想定した日本語追加学習モデルで、かなりまともな回答が返ってくる。
+TinyLlama は小型だし、やや古いので回答はおかしいが、ファイルサイズともに軽いので採用した。
 
 モデルの動作速度であるtoken per secondを比較してみるとよい。一般に、モデルが大きいほど速度は低下するが、実際は、CPUでの行列計算の最適化の程度、メモリの帯域幅、モデルアーキテクチャなどに大きく左右される。
 
@@ -60,10 +98,6 @@ Web UI のファイルは次のように分けてある。
 このプロジェクトのルートに行って
 ```
 uv run tinyllama.py
-```
-or
-```
-uv run arrwmint.py
 ```
 
 するとモデルのダウンロードが始まる。
