@@ -8,15 +8,14 @@
   --faint: #8b95a5;
   --line: #e1e5eb;
   --line-strong: #c8d0da;
-  --accent: #269331;
-  --accent-soft: #edf9ee;
-  --header-bg: #9fc999;
-  --action: #ffda71;
-  --secondary-action: #2f9e2c;
-  --success: #147a58;
-  --warning: #a86600;
+  /* Brand roles: primary for main actions, soft for quiet brand surfaces. */
+  --brand-primary: #2f9e2c;
+  --brand-primary-strong: #269331;
+  --brand-primary-soft: #9fc999;
+  --brand-accent: #ffda71;
+  --feedback-success: #147a58;
+  --feedback-warning: #a86600;
   --danger: #b93636;
-  --sidebar: var(--header-bg);
 }
 
 * {
@@ -30,7 +29,7 @@ body {
 
 body {
   margin: 0;
-  background: var(--bg);
+  background: #f4f6f5;
   color: var(--ink);
   font-family:
     ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
@@ -63,7 +62,7 @@ button:disabled {
   grid-template-rows: auto auto 1fr;
   gap: 18px;
   padding: 22px 18px;
-  background: var(--sidebar);
+  background: #fff;
   color: var(--ink);
   border-right: 1px solid var(--line);
 }
@@ -78,10 +77,11 @@ button:disabled {
   width: 44px;
   height: 44px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
   background: #fff;
   object-fit: contain;
   padding: 3px;
+  box-shadow: 0 1px 2px rgba(23, 26, 31, 0.04);
 }
 
 .brand h1,
@@ -108,14 +108,22 @@ button:disabled {
   justify-content: center;
   gap: 8px;
   min-height: 40px;
-  border: 1px solid rgba(31, 105, 38, 0.28);
-  border-radius: 8px;
-  background: var(--secondary-action);
+  border: 1px solid rgba(31, 105, 38, 0.26);
+  border-radius: 10px;
+  background: var(--brand-primary);
   color: #fff;
   font-weight: 700;
+  box-shadow: 0 1px 2px rgba(23, 26, 31, 0.10);
+  transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+
+.new-chat:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px rgba(47, 158, 44, 0.18);
 }
 
 .new-chat span {
+  color: var(--brand-accent);
   font-size: 18px;
   line-height: 1;
 }
@@ -152,8 +160,10 @@ select {
 .metrics {
   align-self: end;
   gap: 12px;
-  padding-top: 16px;
-  border-top: 1px solid rgba(31, 105, 38, 0.28);
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fafbfa;
 }
 
 .metrics div {
@@ -182,8 +192,10 @@ select {
   gap: 18px;
   min-height: 72px;
   padding: 16px 28px;
-  border-bottom: 1px solid rgba(31, 105, 38, 0.28);
-  background: var(--header-bg);
+  border-top: 4px solid var(--brand-primary-soft);
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 1px 2px rgba(23, 26, 31, 0.03);
 }
 
 .topbar-actions {
@@ -207,8 +219,8 @@ select {
 .model-picker select {
   width: 190px;
   min-height: 34px;
-  border-color: rgba(31, 105, 38, 0.30);
-  background: rgba(255, 255, 255, 0.78);
+  border-color: var(--line-strong);
+  background: #fff;
 }
 
 .topbar h2 {
@@ -230,8 +242,8 @@ select {
   padding: 0 10px;
   border: 1px solid rgba(20, 122, 88, 0.22);
   border-radius: 999px;
-  background: #f1fbf7;
-  color: var(--success);
+  background: #fff;
+  color: var(--feedback-success);
   font-size: 12px;
   font-weight: 750;
   white-space: nowrap;
@@ -240,7 +252,7 @@ select {
 .status-pill.busy {
   border-color: rgba(168, 102, 0, 0.24);
   background: #fff7e8;
-  color: var(--warning);
+  color: var(--feedback-warning);
 }
 
 .status-pill.error {
@@ -263,9 +275,7 @@ select {
 .conversation {
   overflow: auto;
   padding: 34px 28px;
-  background:
-    linear-gradient(#f8fafc 0 0) top / 100% 240px no-repeat,
-    var(--surface-subtle);
+  background: var(--surface-subtle);
 }
 
 .chat,
@@ -300,14 +310,25 @@ select {
 
 .empty-kicker {
   display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin-bottom: 14px;
   padding: 5px 8px;
   border-radius: 6px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--brand-primary) 22%, transparent);
+  background: #fff;
+  color: var(--brand-primary-strong);
   font-size: 11px;
   font-weight: 800;
   text-transform: uppercase;
+}
+
+.empty-kicker::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--brand-accent);
 }
 
 .empty-state h3 {
@@ -333,21 +354,56 @@ select {
 }
 
 .prompt-card {
+  position: relative;
   min-height: 116px;
-  padding: 15px;
+  padding: 16px 18px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 12px;
   background: #fff;
   color: var(--ink);
   text-align: left;
   line-height: 1.55;
-  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+  box-shadow: 0 1px 2px rgba(23, 26, 31, 0.03);
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+}
+
+.prompt-card::before {
+  content: "";
+  position: absolute;
+  inset: 14px auto 14px 0;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--brand-primary);
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.prompt-card::after {
+  content: "→";
+  position: absolute;
+  right: 16px;
+  bottom: 13px;
+  color: var(--brand-primary-strong);
+  font-weight: 800;
+  opacity: 0;
+  transform: translateX(-3px);
+  transition: opacity 140ms ease, transform 140ms ease;
 }
 
 .prompt-card:hover {
   transform: translateY(-1px);
-  border-color: rgba(49, 95, 187, 0.34);
-  background: #fbfdff;
+  border-color: color-mix(in srgb, var(--brand-primary) 28%, transparent);
+  background: #fff;
+  box-shadow: 0 8px 20px rgba(23, 26, 31, 0.06);
+}
+
+.prompt-card:hover::before,
+.prompt-card:hover::after {
+  opacity: 1;
+}
+
+.prompt-card:hover::after {
+  transform: translateX(0);
 }
 
 .prompt-card span {
@@ -379,7 +435,7 @@ select {
 }
 
 .message.user .avatar {
-  background: var(--accent);
+  background: var(--brand-primary-strong);
 }
 
 .message-body {
@@ -399,8 +455,9 @@ select {
   min-height: 40px;
   padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 12px;
   background: #fff;
+  box-shadow: 0 1px 2px rgba(23, 26, 31, 0.03);
   line-height: 1.75;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -423,30 +480,48 @@ select {
 }
 
 .message.user .bubble {
-  border-color: #d6e2ff;
-  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--brand-primary) 18%, transparent);
+  background: #fff;
+}
+
+.bubble.streaming:empty {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bubble.streaming:empty::before,
+.bubble.streaming:empty::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--brand-primary);
+  animation: typingDot 1s ease-in-out infinite;
 }
 
 .bubble.streaming:empty::after {
-  content: "";
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 999px;
-  background: var(--warning);
-  animation: pulse 1s ease-in-out infinite;
+  animation-delay: 0.16s;
+}
+
+.bubble.streaming:empty {
+  background-image: radial-gradient(circle, var(--brand-primary) 3px, transparent 4px);
+  background-repeat: no-repeat;
+  background-position: 32px center;
+  background-size: 8px 8px;
+  animation: typingMiddleDot 1s ease-in-out infinite 0.08s;
 }
 
 .composer-wrap {
   padding: 18px 28px 24px;
-  border-top: 1px solid rgba(31, 105, 38, 0.20);
-  background: var(--header-bg);
+  border-top: 2px solid var(--brand-primary-soft);
+  background: #fff;
 }
 
 .composer {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 42px;
-  gap: 8px;
+  gap: 10px;
   align-items: end;
   padding: 0;
   border: 0;
@@ -456,29 +531,45 @@ select {
 
 textarea {
   width: 100%;
-  min-height: 46px;
+  min-height: 48px;
   max-height: 180px;
   resize: vertical;
   padding: 11px 10px;
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border-radius: 12px;
   outline: 0;
   background: #fff;
   color: var(--ink);
   line-height: 1.55;
+  box-shadow: 0 1px 2px rgba(23, 26, 31, 0.04);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+textarea:focus {
+  border-color: color-mix(in srgb, var(--brand-primary) 42%, var(--line-strong));
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--brand-primary) 10%, transparent),
+    0 1px 2px rgba(23, 26, 31, 0.04);
 }
 
 .send-button {
   display: grid;
   place-items: center;
   width: 42px;
-  height: 42px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--action);
-  color: #171a1f;
+  height: 48px;
+  border: 1px solid rgba(31, 105, 38, 0.18);
+  border-radius: 12px;
+  background: var(--brand-primary);
+  color: #fff;
   font-size: 20px;
   font-weight: 850;
+  box-shadow: 0 1px 2px rgba(23, 26, 31, 0.10);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.send-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px rgba(47, 158, 44, 0.18);
 }
 
 .send-button:disabled {
@@ -495,6 +586,34 @@ textarea {
   50% {
     opacity: 1;
     transform: scale(1);
+  }
+}
+
+@keyframes typingDot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.32;
+    transform: translateY(0);
+  }
+
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes typingMiddleDot {
+  0%,
+  80%,
+  100% {
+    background-position: 32px center;
+    opacity: 0.32;
+  }
+
+  40% {
+    background-position: 32px calc(50% - 3px);
+    opacity: 1;
   }
 }
 
