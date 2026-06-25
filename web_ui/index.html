@@ -7,7 +7,9 @@
   <link rel="stylesheet" href="/web_ui/style.css">
 </head>
 <body>
+  <!-- 画面全体は「操作パネル」と「会話ワークスペース」に分ける。 -->
   <div class="app-shell">
+    <!-- 会話全体に対する操作は、入力欄から離して左側に固定する。 -->
     <aside class="sidebar">
       <div class="brand">
         <img class="brand-logo" src="/web_ui/our_logo.png" alt="群馬大学AI同好会">
@@ -36,6 +38,7 @@
 
     <main class="workspace">
       <header class="topbar">
+        <!-- 現在の作業対象と、推論に使うモデル・状態を同じ行で確認できるようにする。 -->
         <div>
           <p class="eyebrow">Interactive tutorial</p>
           <h2>ローカルLLMチャット</h2>
@@ -43,10 +46,8 @@
         <div class="topbar-actions">
           <label class="model-picker" for="model">
             <span>モデル</span>
-            <select id="model">
-              <option value="tinyllama">TinyLlama 1.1B</option>
-              <option value="arrowmint">ArrowMint Gemma3 4B</option>
-            </select>
+            <!-- モデル一覧はサーバの /api/models から取得して JavaScript で埋め込む。 -->
+            <select id="model"></select>
           </label>
           <div id="status" class="status-pill">
             <span class="status-dot"></span>
@@ -56,6 +57,7 @@
       </header>
 
       <section id="scrollArea" class="conversation">
+        <!-- 空状態は「何を試せばよいか」を示し、会話が始まったら非表示にする。 -->
         <div id="emptyState" class="empty-state">
           <img class="empty-logo" src="/web_ui/our_logo_transparent.png" alt="群馬大学AI同好会">
           <div class="empty-kicker">Start</div>
@@ -76,10 +78,12 @@
             </button>
           </div>
         </div>
+        <!-- 実際の会話ログは JavaScript が article.message として追加する。 -->
         <div id="chat" class="chat"></div>
       </section>
 
       <footer class="composer-wrap">
+        <!-- form にしておくと Enter/Cmd+Enter などの送信処理を一箇所に集約できる。 -->
         <form id="form" class="composer">
           <textarea id="input" placeholder="ローカルモデルに質問する..." autocomplete="off"></textarea>
           <button id="send" class="send-button" type="submit" aria-label="Send message">

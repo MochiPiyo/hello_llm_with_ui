@@ -8,7 +8,7 @@
   --faint: #8b95a5;
   --line: #e1e5eb;
   --line-strong: #c8d0da;
-  /* Brand roles: primary for main actions, soft for quiet brand surfaces. */
+  /* ブランド色は「主要操作」「控えめな境界」「小さなアクセント」に分けて使う。 */
   --brand-primary: #2f9e2c;
   --brand-primary-strong: #269331;
   --brand-primary-soft: #9fc999;
@@ -18,6 +18,7 @@
   --danger: #b93636;
 }
 
+/* ベースはブラウザ差を抑えるための最小限の正規化に留める。 */
 * {
   box-sizing: border-box;
 }
@@ -52,12 +53,14 @@ button:disabled {
 }
 
 .app-shell {
+  /* デスクトップではサイドバーと作業領域を明確に分ける。 */
   display: grid;
   grid-template-columns: 272px minmax(0, 1fr);
   min-height: 100vh;
 }
 
 .sidebar {
+  /* 1fr の最下段にメトリクスを置き、会話中も状態が目に入りやすくする。 */
   display: grid;
   grid-template-rows: auto auto 1fr;
   gap: 18px;
@@ -158,6 +161,7 @@ select {
 }
 
 .metrics {
+  /* 小さな状態表示なので、カード化しても主画面より目立たない濃度にする。 */
   align-self: end;
   gap: 12px;
   padding: 14px;
@@ -178,6 +182,7 @@ select {
 }
 
 .workspace {
+  /* ヘッダー・スクロール領域・入力欄を縦に分け、会話欄だけが伸縮する。 */
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   min-width: 0;
@@ -192,6 +197,7 @@ select {
   gap: 18px;
   min-height: 72px;
   padding: 16px 28px;
+  /* 大きな塗りではなく上線だけでブランド色を見せる。 */
   border-top: 4px solid var(--brand-primary-soft);
   border-bottom: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.96);
@@ -235,6 +241,7 @@ select {
 }
 
 .status-pill {
+  /* 状態表示はテキストだけでなくドット色も変え、短時間でも視認できるようにする。 */
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -273,6 +280,7 @@ select {
 }
 
 .conversation {
+  /* 会話ログはこの領域だけをスクロールさせ、ヘッダーと入力欄は固定感を保つ。 */
   overflow: auto;
   padding: 34px 28px;
   background: var(--surface-subtle);
@@ -281,6 +289,7 @@ select {
 .chat,
 .empty-state,
 .composer {
+  /* 会話・空状態・入力欄の幅を揃えて、視線の中心軸を固定する。 */
   width: min(880px, 100%);
   margin-inline: auto;
 }
@@ -292,6 +301,7 @@ select {
 }
 
 .empty-state {
+  /* 初回表示では中央揃えにし、チャット開始後のログ表示とは別の画面として扱う。 */
   margin-top: 6vh;
   text-align: center;
 }
@@ -324,6 +334,7 @@ select {
 }
 
 .empty-kicker::before {
+  /* 黄色は面で使わず、小さな注目点としてだけ使う。 */
   content: "";
   width: 6px;
   height: 6px;
@@ -347,6 +358,7 @@ select {
 }
 
 .prompt-grid {
+  /* 例文は横並びで比較しやすくし、狭い画面では後段の media query で縦積みにする。 */
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
@@ -368,6 +380,7 @@ select {
 }
 
 .prompt-card::before {
+  /* hover時だけ左線を出し、クリックできる要素だと分かるようにする。 */
   content: "";
   position: absolute;
   inset: 14px auto 14px 0;
@@ -416,6 +429,7 @@ select {
 }
 
 .message {
+  /* avatar と本文を分けることで、ロールの違いを吹き出し色だけに依存しない。 */
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr);
   gap: 12px;
@@ -464,6 +478,7 @@ select {
 }
 
 .message.user {
+  /* ユーザ発話だけ左右を反転し、同じDOM構造で会話の向きを表す。 */
   grid-template-columns: minmax(0, 1fr) 34px;
 }
 
@@ -485,6 +500,7 @@ select {
 }
 
 .bubble.streaming:empty {
+  /* 応答待ちの吹き出しは空文字なので、CSSだけで三点ローディングを描く。 */
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -513,6 +529,7 @@ select {
 }
 
 .composer-wrap {
+  /* 入力エリアは常に下端にあり、上側の線だけで会話欄との境界を示す。 */
   padding: 18px 28px 24px;
   border-top: 2px solid var(--brand-primary-soft);
   background: #fff;
@@ -546,6 +563,7 @@ textarea {
 }
 
 textarea:focus {
+  /* 入力中の場所が分かるよう、フォーカス時だけブランド色を出す。 */
   border-color: color-mix(in srgb, var(--brand-primary) 42%, var(--line-strong));
   box-shadow:
     0 0 0 3px color-mix(in srgb, var(--brand-primary) 10%, transparent),
@@ -590,6 +608,7 @@ textarea:focus {
 }
 
 @keyframes typingDot {
+  /* 三点ローディングの左右ドット用。中央ドットは背景画像で別制御する。 */
   0%,
   80%,
   100% {
@@ -604,6 +623,7 @@ textarea:focus {
 }
 
 @keyframes typingMiddleDot {
+  /* 疑似要素を3つ作れないので、中央の点だけ background-position で動かす。 */
   0%,
   80%,
   100% {
@@ -618,6 +638,7 @@ textarea:focus {
 }
 
 @media (max-width: 900px) {
+  /* タブレット以下ではサイドバーを上部ブロックとして積む。 */
   .app-shell {
     grid-template-columns: 1fr;
   }
@@ -643,6 +664,7 @@ textarea:focus {
 }
 
 @media (min-width: 901px) and (max-height: 820px) {
+  /* 小さめノートPCでは縦方向の余白とロゴを圧縮する。 */
   .app-shell {
     grid-template-columns: 256px minmax(0, 1fr);
   }
@@ -726,6 +748,7 @@ textarea:focus {
 }
 
 @media (min-width: 901px) and (max-height: 740px) {
+  /* 720p級ではさらに高さを削り、入力欄まで見える状態を優先する。 */
   .topbar {
     min-height: 58px;
     padding-block: 10px;
@@ -760,6 +783,7 @@ textarea:focus {
 }
 
 @media (max-width: 620px) {
+  /* スマホでは上部情報を低くして、最初の質問例まで届きやすくする。 */
   body {
     font-size: 14px;
   }
@@ -880,6 +904,7 @@ textarea:focus {
 }
 
 @media (max-width: 430px) and (min-height: 820px) {
+  /* 縦長スマホでは余った高さを使ってロゴと見出しのバランスを戻す。 */
   .topbar {
     gap: 8px;
   }
