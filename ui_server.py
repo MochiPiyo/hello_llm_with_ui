@@ -1,5 +1,8 @@
 import json
+import re
 from pathlib import Path
+from datetime import datetime, timezone
+from uuid import uuid4
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse, PlainTextResponse, Response, StreamingResponse
@@ -13,12 +16,53 @@ BASE_DIR = Path(__file__).resolve().parent
 
 # ブラウザへ配信するHTML/CSS/JSをまとめたディレクトリ。
 WEB_UI_DIR = BASE_DIR / "web_ui"
+CHAT_SESSIONS_DIR = BASE_DIR / "chat_sessions"
+SESSION_ID_RE = re.compile(r"^[a-zA-Z0-9_-]+$")
 
 # このサーバの役割は、Web UIの配信とOllamaへの中継APIを1つにまとめること。
 app = FastAPI()
 
 # /web_ui/... へのアクセスはPythonで処理せず、静的ファイルとしてそのまま返す。
 app.mount("/web_ui", StaticFiles(directory=WEB_UI_DIR), name="web_ui")
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def session_path(session_id: str) -> Path:
+    if not SESSION_ID_RE.fullmatch(session_id):
+        raise ValueError("invalid session id")
+    return CHAT_SESSIONS_DIR / f"{session_id}.json"
+
+
+def read_session(session_id: str) -> dict | None:
+    try:
+        path = session_path(session_id)
+    except ValueError:
+        return None
+    if not path.exists():
+        return None
+
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_session(session: dict) -> None:
+    CHAT_SESSIONS_DIR.mkdir(exist_ok=True)
+    session_path(session["id"]).write_text(
+        json.dumps(session, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+
+def session_title(messages: list[dict]) -> str:
+    for message in messages:
+        if message.get("role") == "user":
+            content = str(message.get("content", "")).strip()
+            if content:
+                return content[:32]
+
+    return "New chat"
 
 
 def get_installed_model_names() -> set[str]:
@@ -58,6 +102,60 @@ def index() -> FileResponse:
 @app.api_route("/favicon.ico", methods=["GET", "HEAD"])
 def favicon() -> FileResponse:
     return FileResponse(WEB_UI_DIR / "our_logo.png")
+
+
+@app.get("/api/sessions")
+def sessions() -> list[dict[str, str]]:
+    CHAT_SESSIONS_DIR.mkdir(exist_ok=True)
+    items = []
+
+    for path in CHAT_SESSIONS_DIR.glob("*.json"):
+        try:
+            session = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            continue
+
+        items.append({
+            "id": session["id"],
+            "title": session.get("title", "New chat"),
+            "updated_at": session.get("updated_at", ""),
+        })
+
+    return sorted(items, key=lambda item: item["updated_at"], reverse=True)
+
+
+@app.get("/api/sessions/{session_id}")
+def get_session(session_id: str) -> Response:
+    session = read_session(session_id)
+    if session is None:
+        return PlainTextResponse("Session not found.", status_code=404)
+
+    return Response(
+        json.dumps(session, ensure_ascii=False),
+        media_type="application/json; charset=utf-8",
+    )
+
+
+@app.post("/api/sessions")
+def save_session(request: dict) -> dict[str, str]:
+    messages = request.get("messages", [])
+    requested_id = request.get("id")
+    session_id = requested_id if requested_id and SESSION_ID_RE.fullmatch(requested_id) else uuid4().hex
+    existing = read_session(session_id)
+
+    session = {
+        "id": session_id,
+        "title": request.get("title") or (existing or {}).get("title") or session_title(messages),
+        "created_at": (existing or {}).get("created_at") or now_iso(),
+        "updated_at": now_iso(),
+        "messages": messages,
+    }
+    write_session(session)
+    return {
+        "id": session["id"],
+        "title": session["title"],
+        "updated_at": session["updated_at"],
+    }
 
 
 # GET /api/models は、フロントエンドがモデル選択肢を作るためのAPI。

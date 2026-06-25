@@ -64,6 +64,9 @@ ollama rm qwen3.5:2b
 モデル一覧は `/api/models` から取得する。`ui_server.py` は `ollama list`
 の結果をそのまま返すため、上の例以外のモデルでもOllamaに入っていれば選択できる。
 
+会話ログは `chat_sessions/` にJSON形式で保存される。Web UI の左サイドバーから
+保存済みの会話を開ける。
+
 コンソールではなくブラウザで対話したい場合は、次を実行する。
 
 ```

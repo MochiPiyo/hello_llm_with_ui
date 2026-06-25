@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Local LLM Studio</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/web_ui/style.css?v=20260626-3">
+  <link rel="stylesheet" href="/web_ui/style.css?v=20260626-4">
 </head>
 <body>
   <!-- 画面全体は「操作パネル」と「会話ワークスペース」に分ける。 -->
@@ -24,6 +24,11 @@
         <span aria-hidden="true">+</span>
         新しい会話
       </button>
+
+      <section class="session-panel">
+        <div class="session-heading">会話ログ</div>
+        <div id="sessionList" class="session-list"></div>
+      </section>
 
       <section class="panel metrics">
         <div>
@@ -97,6 +102,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3.3.1/dist/purify.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked@16.3.0/lib/marked.umd.min.js"></script>
-  <script src="/web_ui/app.js?v=20260626-3"></script>
+  <script src="/web_ui/app.js?v=20260626-4"></script>
 </body>
 </html>

@@ -12,5 +12,8 @@ wheels/
 # model
 models/
 
+# chat logs
+chat_sessions/*.json
+
 # mac
 .DS_Store

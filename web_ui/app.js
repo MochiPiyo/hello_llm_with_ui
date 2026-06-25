@@ -9,6 +9,7 @@ const status = document.querySelector("#status");
 const sideStatus = document.querySelector("#sideStatus");
 const messageCount = document.querySelector("#messageCount");
 const scrollArea = document.querySelector("#scrollArea");
+const sessionList = document.querySelector("#sessionList");
 const promptCards = document.querySelectorAll(".prompt-card");
 
 // このUIではブラウザ側を「状態の持ち主」、Python側を「推論API」として分ける。
@@ -16,6 +17,7 @@ const messages = [];
 let models = [];
 let activeController = null;
 let activeAssistant = null;
+let currentSessionId = null;
 
 // select の表示文字ではなく、APIから取得したメタ情報を信頼するための参照関数。
 function selectedModelInfo() {
@@ -87,6 +89,99 @@ function updateShell(state, detail = "") {
 // 空状態は messages の有無だけで決まるので、DOMの表示状態を派生値として扱う。
 function syncEmptyState() {
   emptyState.hidden = messages.length > 0;
+}
+
+function sessionTitleFromMessages() {
+  const firstUser = messages.find((message) => message.role === "user");
+  return firstUser?.content?.trim().slice(0, 32) || "New chat";
+}
+
+async function loadSessions() {
+  const response = await fetch("/api/sessions");
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+
+  const sessions = await response.json();
+  sessionList.replaceChildren();
+
+  if (sessions.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "session-empty";
+    empty.textContent = "No saved chats";
+    sessionList.append(empty);
+    return;
+  }
+
+  for (const session of sessions) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "session-item";
+    button.classList.toggle("active", session.id === currentSessionId);
+    button.textContent = session.title;
+    button.title = session.title;
+    button.addEventListener("click", () => openSession(session.id));
+    sessionList.append(button);
+  }
+}
+
+async function saveCurrentSession() {
+  if (messages.length === 0) {
+    return;
+  }
+
+  const response = await fetch("/api/sessions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id: currentSessionId,
+      title: sessionTitleFromMessages(),
+      messages,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+
+  const session = await response.json();
+  currentSessionId = session.id;
+  await loadSessions();
+}
+
+function renderMessagesFromState() {
+  chat.replaceChildren();
+
+  for (const message of messages) {
+    const rendered = addMessage(message.role, message.content, {
+      markdown: message.role === "assistant",
+    });
+
+    if (message.role === "assistant" && message.metrics) {
+      renderMetrics(rendered.metrics, message.metrics);
+    }
+  }
+
+  syncEmptyState();
+  updateShell("ready");
+}
+
+async function openSession(sessionId) {
+  if (activeController) {
+    return;
+  }
+
+  const response = await fetch(`/api/sessions/${sessionId}`);
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+
+  const session = await response.json();
+  currentSessionId = session.id;
+  messages.length = 0;
+  messages.push(...session.messages);
+  renderMessagesFromState();
+  await loadSessions();
 }
 
 // ユーザー入力は常にtextContentで表示し、アシスタント応答だけ完了後にMarkdown化する。
@@ -299,7 +394,8 @@ async function runGeneration({ assistant, requestMessages, onComplete, initialAn
       signal: activeController.signal,
     });
 
-    onComplete(result.answer);
+    onComplete(result.answer, result.metrics);
+    saveCurrentSession().catch(() => {});
     updateShell("ready");
     loadModels().catch(() => {});
   } catch (error) {
@@ -307,7 +403,8 @@ async function runGeneration({ assistant, requestMessages, onComplete, initialAn
     if (error.name === "AbortError") {
       if (assistant.content) {
         setMessageContent(assistant.bubble, assistant.content, { markdown: true });
-        onComplete(assistant.content);
+        onComplete(assistant.content, null);
+        saveCurrentSession().catch(() => {});
       }
       updateShell("ready", "Stopped");
       return;
@@ -339,8 +436,8 @@ async function sendMessage(content) {
   await runGeneration({
     assistant,
     requestMessages: [...messages],
-    onComplete(answer) {
-      messages.push({ role: "assistant", content: answer });
+    onComplete(answer, metrics) {
+      messages.push({ role: "assistant", content: answer, metrics });
     },
   });
 }
@@ -390,8 +487,8 @@ async function regenerateAssistant(item) {
   await runGeneration({
     assistant,
     requestMessages: [...messages],
-    onComplete(answer) {
-      messages.push({ role: "assistant", content: answer });
+    onComplete(answer, metrics) {
+      messages.push({ role: "assistant", content: answer, metrics });
     },
   });
 }
@@ -427,8 +524,9 @@ async function continueAssistant(item, bubble, metrics) {
     assistant: { bubble, metrics },
     requestMessages: continueRequest,
     initialAnswer: currentAnswer,
-    onComplete(answer) {
+    onComplete(answer, nextMetrics) {
       messages[index].content = answer;
+      messages[index].metrics = nextMetrics;
     },
   });
 }
@@ -444,10 +542,12 @@ form.addEventListener("submit", (event) => {
 
 clear.addEventListener("click", () => {
   // 会話履歴と表示DOMの両方を消すことで、次の送信を完全な新規会話にする。
+  currentSessionId = null;
   messages.length = 0;
   chat.replaceChildren();
   syncEmptyState();
   updateShell("ready");
+  loadSessions().catch(() => {});
   input.focus();
 });
 
@@ -472,7 +572,7 @@ async function init() {
   updateShell("busy", "Loading models");
 
   try {
-    await loadModels();
+    await Promise.all([loadModels(), loadSessions()]);
     updateShell(models.length === 0 ? "error" : "ready", models.length === 0 ? "No models" : "");
   } catch (error) {
     updateShell("error", "Model list failed");

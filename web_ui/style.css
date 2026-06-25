@@ -36,6 +36,7 @@ body {
     ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", sans-serif;
   font-size: 15px;
+  overflow: hidden;
 }
 
 button,
@@ -56,14 +57,18 @@ button:disabled {
   /* デスクトップではサイドバーと作業領域を明確に分ける。 */
   display: grid;
   grid-template-columns: 272px minmax(0, 1fr);
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .sidebar {
   /* 1fr の最下段にメトリクスを置き、会話中も状態が目に入りやすくする。 */
   display: grid;
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   gap: 18px;
+  min-height: 0;
+  overflow: hidden;
   padding: 22px 18px;
   background: #fff;
   color: var(--ink);
@@ -136,6 +141,58 @@ button:disabled {
   gap: 8px;
 }
 
+.session-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  gap: 8px;
+}
+
+.session-heading {
+  color: var(--faint);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.session-list {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.session-item {
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-item:hover,
+.session-item.active {
+  border-color: var(--line);
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+
+.session-empty {
+  padding: 8px 2px;
+  color: var(--faint);
+  font-size: 12px;
+}
+
 .panel label,
 .metric-label,
 .eyebrow {
@@ -186,7 +243,9 @@ select {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   min-width: 0;
-  min-height: 100vh;
+  min-height: 0;
+  height: 100vh;
+  overflow: hidden;
   background: var(--surface);
 }
 
@@ -281,6 +340,7 @@ select {
 
 .conversation {
   /* 会話ログはこの領域だけをスクロールさせ、ヘッダーと入力欄は固定感を保つ。 */
+  min-height: 0;
   overflow: auto;
   padding: 34px 28px;
   background: var(--surface-subtle);
@@ -772,12 +832,14 @@ textarea:focus {
   /* タブレット以下ではサイドバーを上部ブロックとして積む。 */
   .app-shell {
     grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .sidebar {
     grid-template-columns: 1fr;
     grid-template-rows: none;
     gap: 14px;
+    max-height: 254px;
     padding: 16px;
   }
 
@@ -786,7 +848,8 @@ textarea:focus {
   }
 
   .workspace {
-    min-height: calc(100vh - 254px);
+    min-height: 0;
+    height: auto;
   }
 
   .prompt-grid {
