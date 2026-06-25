@@ -266,6 +266,7 @@ def chat(request: dict) -> Response:
     return StreamingResponse(generate(), media_type="application/x-ndjson; charset=utf-8")
 
 
+# このファイルを直接実行したときだけ開発用サーバを起動する。
+# import ui_server された場合は app だけを提供し、勝手にサーバを起動しない。
 if __name__ == "__main__":
-    # python ui_server.py でも起動できるようにし、教材として単体実行しやすくする。
     uvicorn.run("ui_server:app", host="127.0.0.1", port=8000, reload=False)
