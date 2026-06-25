@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local LLM Studio</title>
+  <link rel="stylesheet" href="/web_ui/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <img class="brand-logo" src="/web_ui/our_logo.png" alt="群馬大学AI同好会">
+        <div>
+          <h1>Local LLM Studio</h1>
+          <p>CPU inference tutorial</p>
+        </div>
+      </div>
+
+      <button id="clear" class="new-chat" type="button">
+        <span aria-hidden="true">+</span>
+        新しい会話
+      </button>
+
+      <section class="panel metrics">
+        <div>
+          <span class="metric-label">メッセージ</span>
+          <strong id="messageCount">0</strong>
+        </div>
+        <div>
+          <span class="metric-label">状態</span>
+          <strong id="sideStatus">Idle</strong>
+        </div>
+      </section>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Interactive tutorial</p>
+          <h2>ローカルLLMチャット</h2>
+        </div>
+        <div class="topbar-actions">
+          <label class="model-picker" for="model">
+            <span>モデル</span>
+            <select id="model">
+              <option value="tinyllama">TinyLlama 1.1B</option>
+              <option value="arrowmint">ArrowMint Gemma3 4B</option>
+            </select>
+          </label>
+          <div id="status" class="status-pill">
+            <span class="status-dot"></span>
+            Ready
+          </div>
+        </div>
+      </header>
+
+      <section id="scrollArea" class="conversation">
+        <div id="emptyState" class="empty-state">
+          <img class="empty-logo" src="/web_ui/our_logo_transparent.png" alt="群馬大学AI同好会">
+          <div class="empty-kicker">Start</div>
+          <h3>質問を送ると、モデルの応答がトークンごとに表示されます。</h3>
+          <p class="empty-copy">推論の流れ、モデル差、Web UIとの接続を観察するための最小チャット環境です。</p>
+          <div class="prompt-grid">
+            <button class="prompt-card" type="button" data-prompt="グンマー帝国とはなんですか？">
+              <span>Example 1</span>
+              グンマー帝国とはなんですか？
+            </button>
+            <button class="prompt-card" type="button" data-prompt="群馬県はどこにありますか？">
+              <span>Example 2</span>
+              群馬県はどこにありますか？
+            </button>
+            <button class="prompt-card" type="button" data-prompt="LLMについて説明してください">
+              <span>Example 3</span>
+              LLMについて説明してください
+            </button>
+          </div>
+        </div>
+        <div id="chat" class="chat"></div>
+      </section>
+
+      <footer class="composer-wrap">
+        <form id="form" class="composer">
+          <textarea id="input" placeholder="ローカルモデルに質問する..." autocomplete="off"></textarea>
+          <button id="send" class="send-button" type="submit" aria-label="Send message">
+            <span aria-hidden="true">↑</span>
+          </button>
+        </form>
+      </footer>
+    </main>
+  </div>
+
+  <script src="/web_ui/app.js"></script>
+</body>
+</html>

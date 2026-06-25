@@ -1,0 +1,14 @@
+[project]
+name = "hello-llm"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115.12",
+    "huggingface-hub>=0.31.4",
+    "llama-cpp-python>=0.3.9",
+    "ollama>=0.6.2",
+    "sentencepiece>=0.2.0",
+    "uvicorn>=0.34.2",
+]
